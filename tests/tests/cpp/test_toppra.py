@@ -1,5 +1,6 @@
 import pytest
 import numpy as np
+import toppra
 import toppra.cpp as tac
 
 pytestmark = pytest.mark.skipif(
@@ -26,12 +27,17 @@ def test_solve_toppra(path):
     ret = prob.computePathParametrization()
     assert ret == tac.ReturnCode.OK
     data = prob.parametrizationData
-    sd_expected = [0., 0.00799999, 0.01559927, 0.02295854, 0.03021812,
-                   0.0375065, 0.04494723, 0.05266502, 0.06079176, 0.06947278, 0.07887417, 0.08890758,
-                   0.08734253, 0.08331795, 0.07962036, 0.07621324, 0.0730652, 0.07014912, 0.06744149,
-                   0.06492187, 0.06257243, 0.06037763, 0.05832396, 0.05639983, 0.05459562,
-                   0.05290406, 0.05132157, 0.04985237, 0.04852316, 0.04745693, 0.04761904, 0.0285715,
-                   0.05376003, 0.04275653, 0.04126188, 0.04013804, 0.03912958, 0.03818766,
-                   0.03729606, 0.0364472, 0.03563649, 0.03486069, 0.03411724, 0.03340395, 0.03271895,
-                   0.03206054, 0.02268897, 0.01495547, 0.00883489, 0.00394282, 0.]
-    np.testing.assert_allclose(data.parametrization, sd_expected, atol=1e-6)
+
+    reference = toppra.algorithm.TOPPRA(
+        [
+            toppra.constraint.JointVelocityConstraint([1, 1]),
+            toppra.constraint.JointAccelerationConstraint(
+                [0.2, 0.2], discretization_scheme=toppra.constraint.DiscretizationType.Interpolation
+            ),
+        ],
+        path,
+        gridpoints=data.gridpoints,
+        solver_wrapper="seidel",
+    )
+    _, speeds, _ = reference.compute_parameterization(0, 0)
+    np.testing.assert_allclose(data.parametrization, speeds**2, atol=1e-6)

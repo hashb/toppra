@@ -112,6 +112,7 @@ Vectors ConstAccel::eval_impl(const Vector& times, int order) const {
 };
 
 bool ConstAccel::validate_impl() const {
+  if (!m_ts.allFinite()) return false;
   // Normalize w.r.t max velocity value
   auto vs_norm = m_vs / m_vs.maxCoeff();
   // check that there is no "zero" velocity in the middle of the path

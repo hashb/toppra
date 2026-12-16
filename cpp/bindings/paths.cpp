@@ -7,6 +7,8 @@
 #include <bindings.hpp>
 #include <string>
 #include <toppra/geometric_path.hpp>
+#include <toppra/parametrizer/const_accel.hpp>
+#include <toppra/parametrizer/spline.hpp>
 
 namespace py = pybind11;
 
@@ -15,13 +17,14 @@ namespace python {
 
 nparr path_eval (const GeometricPath& p, const Vector& xs, int order=0)
 {
-  return toNumpyArray(p.eval(xs,order));
+  if (xs.size() == 0) return nparr({0, order == 0 ? p.configSize() : p.dof()});
+  return toNumpyArray(p.eval(xs, order));
 }
 
 template<int order>
 nparr path_eval_tpl (const GeometricPath& p, const Vector& xs)
 {
-  return toNumpyArray(p.eval(xs,order));
+  return path_eval(p, xs, order);
 }
 
 void exposePaths(py::module m)
@@ -62,6 +65,10 @@ void exposePaths(py::module m)
 
       ;
 
+  py::class_<BoundaryCond>(m, "BoundaryCond")
+      .def(py::init<std::string>(), py::arg("type"), "Use 'clamped' or 'natural'.")
+      .def(py::init<int, Vector>(), py::arg("order"), py::arg("values"));
+
   py::class_<PiecewisePolyPath, std::shared_ptr<PiecewisePolyPath>, GeometricPath>(m, "PiecewisePolyPath")
       .def(py::init<>())
       .def(py::init<const toppra::Matrices&, std::vector<toppra::value_type>>())
@@ -69,8 +76,25 @@ void exposePaths(py::module m)
       .def("__repr__", [](const PiecewisePolyPath& p) -> std::string { return "PiecewisePolyPath(...)"; })
       .def_static("constructHermite", &PiecewisePolyPath::constructHermite)
       .def_static("CubicHermiteSpline", &PiecewisePolyPath::CubicHermiteSpline)
-      .def_static("CubicSpline", &PiecewisePolyPath::CubicSpline)
-      ;
+      .def_static("CubicSpline", &PiecewisePolyPath::CubicSpline,
+                  py::arg("positions"), py::arg("times"), py::arg("bc_type"));
+
+  py::class_<Parametrizer, GeometricPath, std::shared_ptr<Parametrizer>>(
+      m, "Parametrizer", "A time-parametrized path. Evaluate at times in seconds.")
+      .def("getTimes", &Parametrizer::getTimes, py::return_value_policy::copy)
+      .def("validate", &Parametrizer::validate);
+
+  using parametrizer::ConstAccel;
+  using parametrizer::Spline;
+  py::class_<ConstAccel, Parametrizer, std::shared_ptr<ConstAccel>>(
+      m, "ParametrizeConstAccel", "Constant acceleration from squared path speeds.")
+      .def(py::init<GeometricPathPtr, const Vector&, const Vector&>(),
+           py::arg("path"), py::arg("gridpoints"), py::arg("vsquared"));
+
+  py::class_<Spline, Parametrizer, std::shared_ptr<Spline>>(
+      m, "ParametrizeSpline", "Cubic spline from squared path speeds.")
+      .def(py::init<GeometricPathPtr, const Vector&, const Vector&>(),
+           py::arg("path"), py::arg("gridpoints"), py::arg("vsquared"));
 }
 }  // namespace python
 }  // namespace toppra
