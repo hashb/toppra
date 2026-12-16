@@ -21,16 +21,6 @@ void EXPECT_VECTORS_EQ(Vectors const &v1, Vectors const &v2) {
   }
 }
 
-BoundaryCond makeBoundaryCond(const int order,
-                              const std::vector<value_type> &values) {
-  BoundaryCond cond;
-  cond.order = order;
-  cond.values.resize(values.size());
-  for (std::size_t i = 0; i < values.size(); i++)
-    cond.values(i) = values[i];
-  return cond;
-}
-
 class CubicSpline : public testing::Test {
 protected:
   CubicSpline() {}
@@ -123,6 +113,30 @@ TEST_F(CubicSpline, FirstOrderAndSecondOrderBoundaryConditions) {
   ConstructCubicSpline(positions, times, bc_type);
   AssertSplineKnots();
   AssertSplineBoundaryConditions(bc_type);
+}
+
+TEST_F(CubicSpline, ReproducesPolynomialsWithMixedBoundaries) {
+  // q(t) = (t^3, t^2 - 2t), including the single-segment case.
+  for (int n : {2, 101}) {
+    Vector knots = Vector::LinSpaced(n, 0, 1).array().square() * 2;
+    Vectors points;
+    for (int i = 0; i < n; ++i) {
+      const value_type t = knots[i];
+      points.emplace_back(Eigen::Vector2d(t * t * t, t * t - 2 * t));
+    }
+    BoundaryCond start(1, std::vector<value_type>{0, -2});
+    BoundaryCond end(2, std::vector<value_type>{12, 2});
+    ConstructCubicSpline(points, knots, {start, end});
+    for (int i = 0; i < n - 1; ++i) {
+      const value_type t = (knots[i] + knots[i + 1]) / 2;
+      const Eigen::Vector2d q(t * t * t, t * t - 2 * t);
+      const Eigen::Vector2d dq(3 * t * t, 2 * t - 2);
+      const Eigen::Vector2d ddq(6 * t, 2);
+      EXPECT_LT((path.eval_single(t, 0) - q).norm(), 1e-11);
+      EXPECT_LT((path.eval_single(t, 1) - dq).norm(), 1e-11);
+      EXPECT_LT((path.eval_single(t, 2) - ddq).norm(), 1e-9);
+    }
+  }
 }
 
 TEST_F(CubicSpline, BadPositions) {
