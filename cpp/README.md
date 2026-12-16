@@ -50,21 +50,44 @@ export PYTHONPATH=/opt/openrobots/lib/python3.6/site-packages:$PYTHONPATH
 
 ## Building Python bindings
 
-We use `pybind11` to provide the bindings. To build the bindings you
-need to first install pybind11 version 2.5.0.
-``` sh
-cd ~/ && git clone https://github.com/pybind/pybind11
-cd pybind11 && git checkout v2.5.0
-mkdir build && cd build && cmake -DPYBIND11_TEST=false .. && sudo make install
+From the repository root, use the same Python environment for CMake and
+the editable Python package. Install Eigen 3.4 or later first.
+
+```sh
+python -m pip install pybind11 -e ./python
+cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release -DPYTHON_BINDINGS=ON \
+  -DPython_EXECUTABLE="$(python -c 'import sys; print(sys.executable)')" \
+  -Dpybind11_DIR="$(python -m pybind11 --cmakedir)"
+cmake --build cpp/build -j4
+python -c "from toppra.cpp import toppra_int"
 ```
 
-Build `toppra` with Python bindings and all optional dependencies:
-``` sh
-cmake -DBUILD_WITH_PINOCCHIO=ON -DBUILD_WITH_qpOASES=ON -DBUILD_WITH_GLPK=ON -DPYTHON_BINDINGS=ON -DPYBIND11_PYTHON_VERSION=3.7 ..
-make
+CMake places the extension in `python/toppra/cpp`. Both C++ trajectory
+constructors take **squared path speeds** directly from
+`data.parametrization`. The pure Python constructors take path speeds.
+
+```python
+import toppra.cpp as cpp
+
+bc = cpp.BoundaryCond("natural")
+path = cpp.PiecewisePolyPath.CubicSpline([[0, 0], [1, 1], [2, 0]], [0, 0.5, 1], [bc, bc])
+velocity = cpp.LinearJointVelocity([-1, -1], [1, 1])
+acceleration = cpp.LinearJointAcceleration([-2, -2], [2, 2])
+solver = cpp.TOPPRA([velocity, acceleration], path)
+solver.setGridpoints(path.proposeGridpoints(maxErrThreshold=1e-3))
+if solver.computePathParametrization() != cpp.ReturnCode.OK:
+    raise RuntimeError("Path parametrization failed")
+
+data = solver.parametrizationData
+trajectory = cpp.ParametrizeSpline(path, data.gridpoints, data.parametrization)
+if not trajectory.validate():
+    raise RuntimeError("Invalid trajectory")
+positions = trajectory(trajectory.getTimes())
+midpoint_velocity = trajectory(trajectory.duration / 2, 1)
 ```
-Running this step shall build the shared library `libtoppra.so` and create a CPython
-module at `toppra/cpp/` that linked to this shared library.
+
+Use `cpp.ParametrizeConstAccel` for constant path acceleration per interval.
+Both outputs support scalar and vector times and derivative orders 0, 1 and 2.
 
 ## Issues during build
 

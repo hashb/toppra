@@ -3,12 +3,8 @@ if(${PYTHON_BINDINGS})
     set(PINOCCHIO_WITH_PYTHON_INTERFACE true)
   endif()
 
-  # Look for python source directory #################################
   get_filename_component(TOPPRA_PYTHON_SOURCE_DIR
-    ${CMAKE_CURRENT_SOURCE_DIR} DIRECTORY)
-  get_filename_component(TOPPRA_PYTHON_SOURCE_DIR
-    ${TOPPRA_PYTHON_SOURCE_DIR} DIRECTORY)
-  set(TOPPRA_PYTHON_SOURCE_DIR ${TOPPRA_PYTHON_SOURCE_DIR}/toppra/toppra/cpp)
+    "${PROJECT_SOURCE_DIR}/../python/toppra/cpp" ABSOLUTE)
   message(STATUS "Installing Python bindings to ${TOPPRA_PYTHON_SOURCE_DIR}")
 
   # Build bindings ###################################################

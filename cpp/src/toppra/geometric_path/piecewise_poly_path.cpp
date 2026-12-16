@@ -183,8 +183,8 @@ void computePPolyCoefficients(const Vectors &positions, const Vector &times,
 PiecewisePolyPath
 PiecewisePolyPath::CubicSpline(const Vectors &positions, const Vector &times,
                                BoundaryCondFull bc_type) {
-  Matrices coefficients(times.size() - 1);
   _cubic_spline::checkInputArgs(positions, times, bc_type);
+  Matrices coefficients(times.size() - 1);
   _cubic_spline::computePPolyCoefficients(positions, times, bc_type, coefficients);
   std::vector<value_type> breakpoints(times.data(), times.data() + times.size());
   return PiecewisePolyPath(coefficients, breakpoints);
@@ -210,6 +210,7 @@ PiecewisePolyPath::PiecewisePolyPath(const Matrices & coefficients,
   computeDerivativesCoefficients();
 }
 Bound PiecewisePolyPath::pathInterval() const {
+  if (m_breakpoints.empty()) throw std::invalid_argument("The path has no segments.");
   return Bound{m_breakpoints.front(), m_breakpoints.back()};
 };
 

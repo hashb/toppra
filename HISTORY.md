@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- [cpp] Expose cubic spline boundary conditions and both trajectory parametrizers in `toppra.cpp`.
+
 ## 0.6.11 (November 2 2026)
 
 - [cpp] ConstAccel uses the segment that starts at a gridpoint when evaluated at the gridpoint's time (#230)
